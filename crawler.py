@@ -108,9 +108,13 @@ client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 def clean_shopee_url(url):
     try:
         parsed = urlparse(url)
-        # Danh sách đen các tham số cần xóa sạch
-        blacklist = ['mmp_pid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
-                     'utm_term', 'aff_click_id', 'aff_sub', 'uls_trackid', 'smtt', 'sp_atk']
+        # Danh sách đen các tham số cần xóa sạch (bao gồm cả các tham số rác từ quảng cáo)
+        blacklist = [
+            'mmp_pid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
+            'utm_term', 'aff_click_id', 'aff_sub', 'uls_trackid', 'smtt', 'sp_atk',
+            'credential_token', 'd_id', 'exp_group', 'gads_t_sig', 'mobile', 
+            'deep_and_deferred', 'pid', 'c', 'is_af_all_event'
+        ]
         qs = parse_qs(parsed.query)
         new_qs = {k: v for k, v in qs.items() if k not in blacklist}
         new_query = urlencode(new_qs, doseq=True)
@@ -147,14 +151,15 @@ def convert_shopee_link(url_goc, session):
 
         # 5. Check link dẫn về trang chủ/tìm kiếm -> Xóa link
         base_path = final_url.split('?')[0].strip('/')
-        if base_path in ["https://shopee.vn", "https://shopee.vn/search", "https://shopee.vn/all_categories"]:
+        if base_path in ["https://shopee.vn", "https://shopee.vn/search", "https://shopee.vn/all_categories", "https://shopee.vn/m", "https://shopee.vn/m/vouchers-shopee"]:
             return None, None
 
         # 6. Check nội dung trang (Mở rộng dấu hiệu link chết)
         content_low = res.text[:20000].lower()
         dead_indicators = [
             "sản phẩm không tồn tại", "sp_not_found", "sản phẩm đã bị xóa", "đã bị ẩn",
-            "404", "something is missing", "không tìm thấy trang", "page not found"
+            "404", "something is missing", "không tìm thấy trang", "page not found",
+            "trang bạn tìm kiếm không tồn tại"
         ]
         if any(ind in content_low for ind in dead_indicators) and 'games.shopee.vn' not in final_url:
             return None, None
