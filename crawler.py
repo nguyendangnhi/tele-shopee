@@ -108,34 +108,41 @@ client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 def clean_shopee_url(url):
     try:
         if not url: return url
-        # 1. Tách URL và Fragment (#...)
-        url = url.split('#')[0]
+        # 1. Xóa khoảng trắng dư thừa và phần fragment (#)
+        url = url.strip().split('#')[0]
         parsed = urlparse(url)
+        path = parsed.path
         
-        # 2. Lấy các tham số hiện có
+        # 2. KIỂM TRA NẾU LÀ LINK SẢN PHẨM: Xóa sạch query để an toàn 100%
+        # Định dạng sản phẩm Shopee thường có '-i.123.456' hoặc '/123/456'
+        is_product = re.search(r'-i\.\d+\.\d+', path) or re.search(r'/\d+/\d+', path)
+        
+        if is_product:
+            # Trả về URL chỉ có scheme, netloc và path (Không có dấu ? và rác)
+            return urlunparse(parsed._replace(query='', fragment=''))
+
+        # 3. NẾU LÀ LINK KHÁC (Flash Sale, Campaign, Search): Lọc tham số rác
         qs = parse_qs(parsed.query)
-        
-        # 3. Danh sách các tiền tố rác và khóa rác cần xóa triệt để
-        bad_prefixes = ['utm_', 'mmp_', 'aff_', 'uls_', 'sp_', 'gads_', 'is_af_']
-        bad_keys = [
-            'smtt', 'credential_token', 'd_id', 'exp_group', 'mobile', 
-            'deep_and_deferred', 'pid', 'c', 'version', 'shareplatform', 
-            'ftv', 'short_name', 'ev_type', 'report_type'
+        new_qs = {}
+        # Danh sách đen các tham số gây lỗi hoặc rác (bao gồm dsrn và mobile)
+        blacklist = [
+            'mobile', 'dsrn', 'smtt', 'sp_atk', 'utm_', 'aff_', 'mmp_', 
+            'uls_', 'gads_', 'is_af_', 'credential_token', 'd_id', 
+            'exp_group', 'pid', 'c', 'version', 'shareplatform', 'ftv'
         ]
         
-        # 4. Lọc bỏ các tham số rác
-        new_qs = {}
         for k, v in qs.items():
-            is_bad = k.lower() in bad_keys or any(k.lower().startswith(p) for p in bad_prefixes)
+            # Xóa nếu khóa nằm trong blacklist hoặc bắt đầu bằng các tiền tố rác
+            is_bad = any(k.lower().startswith(p) for p in blacklist) or k.lower() in blacklist
             if not is_bad:
                 new_qs[k] = v
         
-        # 5. Xây dựng lại Query String chuẩn
         new_query = urlencode(new_qs, doseq=True)
+        clean_url = urlunparse(parsed._replace(query=new_query, fragment=''))
         
-        # 6. Hợp nhất lại thành URL sạch (không có fragment, không có rác)
-        return urlunparse(parsed._replace(query=new_query, fragment=''))
-    except: return url
+        return clean_url.rstrip('?&')
+    except:
+        return url
 
 def convert_shopee_link(url_goc, session):
     try:
@@ -161,14 +168,20 @@ def convert_shopee_link(url_goc, session):
 
         final_url = res.url
 
-        # 4. Kiểm tra link chết
+        # 4. Kiểm tra link chết và chặn link rác
+        # Chặn tuyệt đối link Game, Hoàn xu (vì thường xuyên lỗi 404 trên PC và hết hạn nhanh)
+        if 'games.shopee.vn' in final_url or "error_page" in final_url or "shopee.vn/m/error" in final_url:
+            return None, None
+
         base_path = final_url.split('?')[0].strip('/')
         if base_path in ["https://shopee.vn", "https://shopee.vn/search", "https://shopee.vn/all_categories", "https://shopee.vn/m", "https://shopee.vn/m/vouchers-shopee"]:
             return None, None
 
         content_low = res.text[:20000].lower()
-        dead_indicators = ["sản phẩm không tồn tại", "sp_not_found", "sản phẩm đã bị xóa", "đã bị ẩn", "404", "không tìm thấy trang"]
-        if any(ind in content_low for ind in dead_indicators) and 'games.shopee.vn' not in final_url:
+        dead_indicators = ["sản phẩm không tồn tại", "sp_not_found", "sản phẩm đã bị xóa", "đã bị ẩn", "404", "không tìm thấy trang", "oops!!", "something is missing"]
+        
+        # Xóa bỏ ngoại lệ 'games.shopee.vn' để bot kiểm tra cả link game/hoàn xu
+        if any(ind in content_low for ind in dead_indicators):
             return None, None
 
         # 5. Làm sạch & Gắn mã (Dùng quote_plus để an toàn tuyệt đối cho URL)
@@ -176,7 +189,7 @@ def convert_shopee_link(url_goc, session):
         encoded_origin = requests.utils.quote(cleaned_url, safe='')
 
         # Tạo link affiliate mới
-        aff_link = f"https://s.shopee.vn/an_redir?origin_link={encoded_origin}&affiliate_id={MA_AFFILIATE}&sub_id=tele_bot"
+        aff_link = f"https://s.shopee.vn/an_redir?origin_link={encoded_origin}&affiliate_id={MA_AFFILIATE}&sub_id=tele"
 
         return aff_link, cleaned_url
     except:
