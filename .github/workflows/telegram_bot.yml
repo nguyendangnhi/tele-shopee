@@ -31,4 +31,4 @@ jobs:
           MA_AFFILIATE: ${{ secrets.MA_AFFILIATE }}
           TELE_SESSION: ${{ secrets.TELE_SESSION }}
           TARGET_GROUP: ${{ secrets.TARGET_GROUP }}
-        run: python telegram_bot/crawler.py
+        run: python crawler.py
