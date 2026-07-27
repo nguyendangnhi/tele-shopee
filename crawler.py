@@ -39,10 +39,19 @@ API_ID = os.getenv('API_ID')
 API_HASH = os.getenv('API_HASH')
 MA_AFFILIATE = os.getenv('MA_AFFILIATE')
 TARGET_GROUP = os.getenv('TARGET_GROUP')
+SESSION_STRING = os.getenv('TELE_SESSION')
 
-if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP]):
-    print(f"[{get_now()}] ❌ LỖI: Thiếu cấu hình trong file .env")
-    sys.exit(1)
+if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, SESSION_STRING]):
+    # Nếu chạy local mà thiếu env thì thử đọc session_key.txt
+    session_file = os.path.join(os.path.dirname(__file__), "session_key.txt")
+    if os.path.exists(session_file):
+        with open(session_file, "r", encoding="utf-8") as f:
+            SESSION_STRING = f.read().strip()
+    
+    # Kiểm tra lại lần nữa sau khi thử đọc file
+    if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, SESSION_STRING]):
+        print(f"[{get_now()}] ❌ LỖI: Thiếu biến môi trường (API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, TELE_SESSION)")
+        sys.exit(1)
 
 API_ID = int(API_ID)
 
