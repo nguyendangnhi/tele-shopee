@@ -63,7 +63,10 @@ if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, SESSION_STRING]):
 API_ID = int(API_ID)
 
 # Danh sách các nhóm nguồn (SOURCE_GROUPS) đã đưa vào code
-SOURCE_GROUPS = ['nghiensandealshopee', 'daohai_nghienshopee', 'shopeegicungre', 'nghienlazada90', 'hoisanmagiamgianghienshopeelaz']
+SOURCE_GROUPS = [
+    'nghiensandealshopee', 'daohai_nghienshopee', 'shopeegicungre', 'nghienlazada90', 'hoisanmagiamgianghienshopeelaz',
+    'sansaleshopee2', 'thanhsansaleshopeelazada', 'sansalehouse', 'ghiensansalee', 'nhomsansaledienthoai', 'sansaleshopida'
+]
 
 MIN_POST_INTERVAL = 60 # Giây
 HISTORY_FILE = os.path.join(os.path.dirname(__file__), "posted_history.txt")
@@ -249,6 +252,13 @@ async def handler(event):
         # 4. DỌN DẸP THƯƠNG HIỆU & ĐĂNG
         new_text = re.sub(r'(?i)Daohai', 'Săn Sale', new_text)
         new_text = re.sub(r'(?i)Nghiện Shopee', 'Deal Ngon DN', new_text)
+        new_text = re.sub(r'(?i)Shopee Gì Cũng Rẻ', 'Săn Sale', new_text)
+        new_text = re.sub(r'(?i)Săn Sale Shopee', 'Săn Sale', new_text)
+        new_text = re.sub(r'(?i)Thanh Săn Sale', 'Deal Ngon DN', new_text)
+        new_text = re.sub(r'(?i)Săn Sale House', 'Săn Sale', new_text)
+        new_text = re.sub(r'(?i)Ghiền Săn Sale', 'Săn Sale', new_text)
+        new_text = re.sub(r'(?i)Săn Sale Điện Thoại', 'Săn Sale', new_text)
+        new_text = re.sub(r'(?i)Shop Ida', 'Săn Sale', new_text)
         new_text = re.sub(r'\n\s*\n', '\n\n', new_text).strip()
 
         media = event.message.media
