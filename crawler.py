@@ -107,18 +107,34 @@ client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 
 def clean_shopee_url(url):
     try:
+        if not url: return url
+        # 1. Tách URL và Fragment (#...)
+        url = url.split('#')[0]
         parsed = urlparse(url)
-        # Danh sách đen các tham số cần xóa sạch (bao gồm cả các tham số rác từ quảng cáo)
-        blacklist = [
-            'mmp_pid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
-            'utm_term', 'aff_click_id', 'aff_sub', 'uls_trackid', 'smtt', 'sp_atk',
-            'credential_token', 'd_id', 'exp_group', 'gads_t_sig', 'mobile', 
-            'deep_and_deferred', 'pid', 'c', 'is_af_all_event'
-        ]
+        
+        # 2. Lấy các tham số hiện có
         qs = parse_qs(parsed.query)
-        new_qs = {k: v for k, v in qs.items() if k not in blacklist}
+        
+        # 3. Danh sách các tiền tố rác và khóa rác cần xóa triệt để
+        bad_prefixes = ['utm_', 'mmp_', 'aff_', 'uls_', 'sp_', 'gads_', 'is_af_']
+        bad_keys = [
+            'smtt', 'credential_token', 'd_id', 'exp_group', 'mobile', 
+            'deep_and_deferred', 'pid', 'c', 'version', 'shareplatform', 
+            'ftv', 'short_name', 'ev_type', 'report_type'
+        ]
+        
+        # 4. Lọc bỏ các tham số rác
+        new_qs = {}
+        for k, v in qs.items():
+            is_bad = k.lower() in bad_keys or any(k.lower().startswith(p) for p in bad_prefixes)
+            if not is_bad:
+                new_qs[k] = v
+        
+        # 5. Xây dựng lại Query String chuẩn
         new_query = urlencode(new_qs, doseq=True)
-        return urlunparse(parsed._replace(query=new_query))
+        
+        # 6. Hợp nhất lại thành URL sạch (không có fragment, không có rác)
+        return urlunparse(parsed._replace(query=new_query, fragment=''))
     except: return url
 
 def convert_shopee_link(url_goc, session):
@@ -128,7 +144,7 @@ def convert_shopee_link(url_goc, session):
         if not is_shopee:
             return None, None
         
-        # 2. Xóa ngay nếu là link lồng nhau hoặc link affiliate cũ (Để tránh lỗi 404)
+        # 2. Xóa ngay nếu là link lồng nhau hoặc link affiliate cũ
         nested_indicators = ['shareplatform', 'universal-link', 'an_redir', 'aff_click_id', 'smtt', 'sp_atk']
         if any(ind in url_goc for ind in nested_indicators):
             return None, None
@@ -145,30 +161,21 @@ def convert_shopee_link(url_goc, session):
 
         final_url = res.url
 
-        # 4. Kiểm tra lại link sau khi redirect (nếu lòi ra link lồng thì xóa tiếp)
-        if any(ind in final_url for ind in nested_indicators):
-            return None, None
-
-        # 5. Check link dẫn về trang chủ/tìm kiếm -> Xóa link
+        # 4. Kiểm tra link chết
         base_path = final_url.split('?')[0].strip('/')
         if base_path in ["https://shopee.vn", "https://shopee.vn/search", "https://shopee.vn/all_categories", "https://shopee.vn/m", "https://shopee.vn/m/vouchers-shopee"]:
             return None, None
 
-        # 6. Check nội dung trang (Mở rộng dấu hiệu link chết)
         content_low = res.text[:20000].lower()
-        dead_indicators = [
-            "sản phẩm không tồn tại", "sp_not_found", "sản phẩm đã bị xóa", "đã bị ẩn",
-            "404", "something is missing", "không tìm thấy trang", "page not found",
-            "trang bạn tìm kiếm không tồn tại"
-        ]
+        dead_indicators = ["sản phẩm không tồn tại", "sp_not_found", "sản phẩm đã bị xóa", "đã bị ẩn", "404", "không tìm thấy trang"]
         if any(ind in content_low for ind in dead_indicators) and 'games.shopee.vn' not in final_url:
             return None, None
 
-        # 7. Làm sạch & Gắn mã
+        # 5. Làm sạch & Gắn mã (Dùng quote_plus để an toàn tuyệt đối cho URL)
         cleaned_url = clean_shopee_url(final_url)
         encoded_origin = requests.utils.quote(cleaned_url, safe='')
 
-        # Tạo link affiliate mới của bạn
+        # Tạo link affiliate mới
         aff_link = f"https://s.shopee.vn/an_redir?origin_link={encoded_origin}&affiliate_id={MA_AFFILIATE}&sub_id=tele_bot"
 
         return aff_link, cleaned_url
