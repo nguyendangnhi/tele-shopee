@@ -49,8 +49,15 @@ if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, SESSION_STRING]):
             SESSION_STRING = f.read().strip()
     
     # Kiểm tra lại lần nữa sau khi thử đọc file
-    if not all([API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, SESSION_STRING]):
-        print(f"[{get_now()}] ❌ LỖI: Thiếu biến môi trường (API_ID, API_HASH, MA_AFFILIATE, TARGET_GROUP, TELE_SESSION)")
+    missing_vars = []
+    if not API_ID: missing_vars.append("API_ID")
+    if not API_HASH: missing_vars.append("API_HASH")
+    if not MA_AFFILIATE: missing_vars.append("MA_AFFILIATE")
+    if not TARGET_GROUP: missing_vars.append("TARGET_GROUP")
+    if not SESSION_STRING: missing_vars.append("TELE_SESSION")
+
+    if missing_vars:
+        print(f"[{get_now()}] ❌ LỖI: Thiếu biến môi trường ({', '.join(missing_vars)})")
         sys.exit(1)
 
 API_ID = int(API_ID)
